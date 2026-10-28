@@ -1,0 +1,256 @@
+<mujoco model="scene">
+
+  <!-- SO-ARM101 -->
+  <include file="so101_sii.xml" />
+
+  <!-- Simulation -->
+  <option
+      timestep="0.002"
+      solver="Newton"
+      iterations="100"
+      cone="elliptic"
+      impratio="10"
+      noslip_iterations="3"
+  />
+
+  <!-- Visual settings -->
+  <visual>
+
+    <headlight
+        diffuse="0.6 0.6 0.6"
+        ambient="0.3 0.3 0.3"
+        specular="0 0 0"
+    />
+
+    <rgba haze="0.15 0.25 0.35 1" />
+
+    <global
+        azimuth="160"
+        elevation="-20"
+    />
+
+  </visual>
+
+  <!-- Assets -->
+  <asset>
+
+    <texture
+        type="skybox"
+        builtin="gradient"
+        rgb1="0.3 0.5 0.7"
+        rgb2="0 0 0"
+        width="512"
+        height="3072"
+    />
+
+    <texture
+        type="2d"
+        name="groundplane"
+        builtin="checker"
+        mark="edge"
+        rgb1="0.2 0.3 0.4"
+        rgb2="0.1 0.2 0.3"
+        markrgb="0.8 0.8 0.8"
+        width="300"
+        height="300"
+    />
+
+    <material
+        name="groundplane"
+        texture="groundplane"
+        texuniform="true"
+        texrepeat="5 5"
+        reflectance="0.2"
+    />
+
+  </asset>
+
+  <worldbody>
+
+    <!-- Light -->
+    <light
+        pos="0 0 3.5"
+        dir="0 0 -1"
+        directional="true"
+    />
+
+    <!-- Floor -->
+    <geom
+        name="floor"
+        type="plane"
+        pos="0 0 0"
+        size="0 0 0.05"
+        material="groundplane"
+        friction="1.2 0.01 0.001"
+        condim="4"
+    />
+
+    <!-- Fixture temporarily removed: cube rests directly on the floor. -->
+
+    <!-- Inspection cube: 25 x 25 x 25 mm -->
+    <body
+        name="inspection_cube"
+        pos="0.28 0 0.0125"
+    >
+
+      <freejoint name="cube_freejoint" />
+
+      <!-- White cube -->
+      <geom
+          name="cube_body"
+          type="box"
+          size="0.0125 0.0125 0.0125"
+          mass="0.03"
+          rgba="0.92 0.92 0.92 1"
+          contype="1"
+          conaffinity="1"
+          friction="2.0 0.02 0.002"
+          condim="4"
+          solref="0.004 1"
+          solimp="0.95 0.99 0.001"
+      />
+
+      <!-- Colored face initially facing down -->
+      <geom
+          name="inspection_face"
+          type="box"
+          pos="0 0 -0.0128"
+          size="0.010 0.010 0.0003"
+          rgba="1 0 0 1"
+          contype="0"
+          conaffinity="0"
+          density="0"
+      />
+
+    </body>
+
+    <!-- Sorting bins: 114 x 114 mm internal opening, 16 mm-thick bottom,
+         30 mm usable wall height above the bottom surface (overall height 46 mm).
+         Neutral colours avoid false red/green/blue detections. The cube is 25 mm across.
+         Each bin has collision-enabled bottom and walls. -->
+    <body name="ok_bin" pos="0.19 -0.22 0">
+      <geom name="ok_bin_base" type="box" pos="0 0 0.008" size="0.065 0.065 0.008"
+            rgba="0.30 0.36 0.40 1" friction="1.2 0.01 0.001"/>
+      <geom name="ok_bin_wall_xp" type="box" pos="0.061 0 0.027" size="0.004 0.065 0.019" rgba="0.35 0.42 0.46 1"/>
+      <geom name="ok_bin_wall_xm" type="box" pos="-0.061 0 0.027" size="0.004 0.065 0.019" rgba="0.35 0.42 0.46 1"/>
+      <geom name="ok_bin_wall_yp" type="box" pos="0 0.061 0.027" size="0.057 0.004 0.019" rgba="0.35 0.42 0.46 1"/>
+      <geom name="ok_bin_wall_ym" type="box" pos="0 -0.061 0.027" size="0.057 0.004 0.019" rgba="0.35 0.42 0.46 1"/>
+      <site name="ok_drop_site" type="sphere" pos="0 0 0.16" size="0.004" rgba="0 0 0 0"/>
+    </body>
+
+    <body name="rework_bin" pos="0.19 0.22 0">
+      <geom name="rework_bin_base" type="box" pos="0 0 0.008" size="0.065 0.065 0.008"
+            rgba="0.43 0.39 0.32 1" friction="1.2 0.01 0.001"/>
+      <geom name="rework_bin_wall_xp" type="box" pos="0.061 0 0.027" size="0.004 0.065 0.019" rgba="0.49 0.44 0.38 1"/>
+      <geom name="rework_bin_wall_xm" type="box" pos="-0.061 0 0.027" size="0.004 0.065 0.019" rgba="0.49 0.44 0.38 1"/>
+      <geom name="rework_bin_wall_yp" type="box" pos="0 0.061 0.027" size="0.057 0.004 0.019" rgba="0.49 0.44 0.38 1"/>
+      <geom name="rework_bin_wall_ym" type="box" pos="0 -0.061 0.027" size="0.057 0.004 0.019" rgba="0.49 0.44 0.38 1"/>
+      <site name="rework_drop_site" type="sphere" pos="0 0 0.16" size="0.004" rgba="0 0 0 0"/>
+    </body>
+
+    <!--
+         Camera target.
+
+         The target is deliberately positioned between:
+         - the cube resting on the floor;
+         - the area where the robot holds and rotates the cube.
+
+         The wide camera field of view covers both regions.
+    -->
+    <body
+        name="inspection_target"
+        pos="0.24 0 0.155"
+    >
+
+      <site
+          name="inspection_target_site"
+          type="sphere"
+          size="0.005"
+          rgba="0 1 0 0"
+      />
+
+    </body>
+
+    <!-- Fixed camera post -->
+    <body
+        name="camera_post"
+        pos="0.60 0.18 0"
+    >
+
+      <!-- Base -->
+      <geom
+          name="camera_post_base"
+          type="cylinder"
+          pos="0 0 0.015"
+          size="0.05 0.015"
+          rgba="0.18 0.18 0.18 1"
+          contype="0"
+          conaffinity="0"
+      />
+
+      <!-- Vertical column -->
+      <geom
+          name="camera_post_column"
+          type="cylinder"
+          pos="0 0 0.29"
+          size="0.012 0.29"
+          rgba="0.25 0.25 0.25 1"
+          contype="0"
+          conaffinity="0"
+      />
+
+      <!-- Support arm -->
+      <geom
+          name="camera_support"
+          type="capsule"
+          fromto="0 0 0.58  -0.10 -0.04 0.52"
+          size="0.012"
+          rgba="0.30 0.30 0.30 1"
+          contype="0"
+          conaffinity="0"
+      />
+
+      <!-- Camera housing -->
+      <geom
+          name="camera_body"
+          type="box"
+          pos="-0.115 -0.050 0.505"
+          size="0.035 0.027 0.020"
+          rgba="0.08 0.08 0.08 1"
+          contype="0"
+          conaffinity="0"
+      />
+
+      <!-- Lens pointing toward the workspace -->
+      <geom
+          name="camera_lens"
+          type="cylinder"
+          fromto="
+              -0.130 -0.060 0.485
+              -0.150 -0.070 0.457
+          "
+          size="0.010"
+          rgba="0.02 0.02 0.02 1"
+          contype="0"
+          conaffinity="0"
+      />
+
+      <!-- Virtual RGB camera -->
+      <camera
+          name="inspection_camera"
+          pos="-0.150 -0.070 0.457"
+          mode="targetbody"
+          target="inspection_target"
+          fovy="62"
+      />
+
+    </body>
+
+  </worldbody>
+
+  <!-- Reset state -->
+  <keyframe>
+    <key name="pregrasp_reset" />
+  </keyframe>
+
+</mujoco>

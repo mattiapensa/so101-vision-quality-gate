@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "actuators": [
+    "shoulder_pan",
+    "shoulder_lift",
+    "elbow_flex",
+    "wrist_flex",
+    "wrist_roll",
+    "gripper"
+  ],
+  "poses": {
+    "REORIENT": [
+      -0.10493,
+      -0.559391,
+      0.946058,
+      -1.294694,
+      1.644961,
+      0.169233
+    ]
+  },
+  "notes": "After LIFT; manually verified face visibility required"
+}

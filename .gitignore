@@ -1,0 +1,27 @@
+# Course documents (assignment PDF from the professor, report): not shared here
+Lab1/
+
+# Python caches
+__pycache__/
+_pycache_/
+*.pyc
+
+# Generated outputs (re-creatable by running the scripts)
+sii_lab1/results/
+sii_lab1/results_robustness/
+sii_lab1/frames/
+color_detection/tests/debug/
+
+# SO-ARM100 (TheRobotStudio, ~264 MB of CAD): keep only what the simulation
+# needs (Simulation/SO101: scene, table texture, arm meshes) and the license
+sii_lab1/SO-ARM100/*
+!sii_lab1/SO-ARM100/LICENSE
+!sii_lab1/SO-ARM100/Simulation/
+sii_lab1/SO-ARM100/Simulation/*
+!sii_lab1/SO-ARM100/Simulation/SO101/
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
