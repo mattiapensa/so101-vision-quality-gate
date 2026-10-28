@@ -5,6 +5,40 @@ Developed in simulation (**MuJoCo**) with color detection in **OpenCV**, as a st
 
 Course project — SII Lab 1, Scenario B — MERSIM, NOVA FCT.
 
+## How to contribute (team workflow)
+
+**Once — get the project on your computer** (Git installed, invitation to the repo accepted):
+
+```
+git clone https://github.com/mattiapensa/so101-vision-quality-gate.git
+cd so101-vision-quality-gate
+pip install -r requirements.txt
+```
+
+`clone` downloads the project **once**. After that you never download it again: you only sync the changes.
+
+**Every time you work:**
+
+```
+git checkout main
+git pull                                  # 1. get the latest changes of the team
+git checkout -b yourname/short-topic      # 2. new branch for your change, e.g. joao/grasp-offsets
+# ... edit, run, test ...
+git status                                # 3. check what changed
+git add <files>                           # 4. choose the files to save
+git commit -m "What you changed and why"  # 5. save a snapshot (local)
+git push -u origin yourname/short-topic   # 6. send your branch to GitHub
+```
+
+Then on GitHub open a **Pull Request** from your branch into `main` (GitHub shows a "Compare & pull request" button). A teammate reviews it, then it is merged. After the merge, everyone runs `git checkout main` and `git pull`.
+
+**Team rules**
+- Do not commit directly to `main`: always a branch + Pull Request.
+- One branch = one topic (small and focused is easier to review).
+- Pull before starting work, to avoid conflicts.
+- Never commit generated outputs (`results/`, `frames/`, caches): `.gitignore` already excludes them.
+- If you change thresholds in `config.json`, say in the Pull Request why and which tests you ran.
+
 ## The task
 
 | Item | Specification |
