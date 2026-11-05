@@ -12,8 +12,8 @@ a camera frame is rendered and detect() is called.
 Modes:
     sweep   one factor at a time, 9 levels from nominal to "stress" values
     random  all factors together, random inside the "realistic" ranges
-            (S6 table color is NOT varied in random mode: its real value is
-             unknown until measured with the D415; the sweep finds the limit)
+            (S6 table color is NOT varied in random mode: nominal = neutral grey
+             measured with the stand camera; the sweep goes towards the old beige)
 
 Usage (from the sii_lab1 folder, environment active):
     python robustness_vision.py                  # sweep (default)
@@ -94,15 +94,15 @@ FACTORS = {
     "S5_yaw_deg":       (0.0, (-10.0, 10.0), (-20.0, 20.0), True, "cube yaw on floor (deg)"),
     "S5_dx_mm":         (0.0, (-5.0, 5.0),  (-15.0, 15.0), True, "cube x offset on floor (mm)"),
     "S5_dy_mm":         (0.0, (-5.0, 5.0),  (-15.0, 15.0), True, "cube y offset on floor (mm)"),
-    "S6_table_warmth":  (1.0, (1.0, 1.0),   (0.0, 1.3),   False,
-                         "table color: 0 = grey (phone photo), 1 = beige chosen by eye, >1 warmer"),
+    "S6_table_warmth":  (0.0, (0.0, 0.0),   (0.0, 1.0),   False,
+                         "table color: 0 = neutral grey (stand camera, nominal), 1 = old beige (phone photos)"),
     "I1_noise_sigma":   (0.0, (2.0, 5.0),   (0.0, 12.0),  False, "sensor noise sigma (0-255 levels)"),
     "I2_exposure":      (1.0, (0.8, 1.2),   (0.5, 1.5),   False, "exposure gain (x)"),
     "I3_white_balance": (0.0, (-0.08, 0.08), (-0.2, 0.2), False, "white balance (+ warm / - cool)"),
     "I4_blur_px":       (0.0, (0.0, 0.7),   (0.0, 2.0),   False, "blur sigma (px)"),
 }
 N_LEVELS = 9
-TABLE_GREY = np.array([0.60, 0.60, 0.60, 1.0])  # table material rgba of the grey version
+TABLE_WARM = np.array([0.67, 0.61, 0.51, 1.0])  # old beige table rgba (before 05/11/2026)
 TABLE_PATCH = (0.80, 0.98, 0.03, 0.31)          # y0, y1, x0, x1 (fractions): plain table area
 
 
@@ -194,9 +194,9 @@ class Scene:
         m.geom_rgba[self.face_id] = (*colorsys.hsv_to_rgb(h, s, v), face_rgba[3])
         g, w = p["S4_white_gray"], p["S4_white_warm"]
         m.geom_rgba[self.body_id] = (g, g * (1 - w / 3), g * (1 - w), self.body_rgba0[3])
-        # S6 table color: interpolate grey -> current beige (and beyond)
+        # S6 table color: interpolate current neutral table -> old beige
         t6 = p["S6_table_warmth"]
-        m.mat_rgba[self.table_mat] = np.clip(TABLE_GREY + t6 * (self.table_rgba0 - TABLE_GREY), 0, 1)
+        m.mat_rgba[self.table_mat] = np.clip(self.table_rgba0 + t6 * (TABLE_WARM - self.table_rgba0), 0, 1)
 
         self.renderer.update_scene(d, camera=CAMERA)
         frame = self.renderer.render().copy()

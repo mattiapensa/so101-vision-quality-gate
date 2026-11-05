@@ -43,29 +43,28 @@
         height="3072"
     />
 
-    <!-- Lab table (light wood), from a photo of the real table (27/10/2026).
-         Lighting baked in the photo removed, mirrored 2x2 for seamless tiling.
-         One tile ~ 0.78 m x 0.78 m of table (photo at ~55 cm, iPhone 12).
-         Previous blue checker floor: see sii_scene_original.xml. -->
+    <!-- Lab table (light wood), from a photo of the real table (27/10/2026),
+         lighting removed, mirrored 2x2 for seamless tiling, one tile ~0.78 m.
+         05/11/2026: the stand camera sees the table almost NEUTRAL GREY, not beige
+         (HSV S 0-4, V 170-190 near the pickup area). Texture converted to grey
+         (table_wood_neutral.png, grain contrast halved); the old warm version is
+         assets/table_wood.png. Previous blue checker floor: sii_scene_original.xml. -->
     <texture
         type="2d"
         name="groundplane"
-        file="assets/table_wood.png"
+        file="assets/table_wood_neutral.png"
     />
 
     <!-- texrepeat = tiles per metre (texuniform). Matte table: reflectance 0.
-         rgba darkens and warms the texture: scene lights sum to ~1.6x on upward
-         faces. The phone photo is too bright and too grey (auto white balance);
-         0.67/0.61/0.51 chosen by eye against the real table (27/10/2026, 2nd pass,
-         lighter), rendered table ~ RGB 176,158,125, HSV S ~75/255.
-         Replace with a measurement (white-sheet reference photo or D415). -->
+         rgba calibrated on the render: table ~ HSV S 3, V 185 (stand camera).
+         Before 05/11/2026: rgba 0.67 0.61 0.51 (beige, by eye on phone photos). -->
     <material
         name="groundplane"
         texture="groundplane"
         texuniform="true"
         texrepeat="1.28 1.28"
         reflectance="0"
-        rgba="0.67 0.61 0.51 1"
+        rgba="0.745 0.736 0.736 1"
     />
 
   </asset>

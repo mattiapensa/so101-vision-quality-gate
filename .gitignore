@@ -25,3 +25,6 @@ sii_lab1/SO-ARM100/Simulation/*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Python virtual environments (each person creates their own)
+.venv/
