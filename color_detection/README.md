@@ -8,6 +8,7 @@ The ground-truth color set in the simulation (`--color`) is never used by the de
 - `inspection_logic.py` — decision sequence, independent of MuJoCo: floor check → (reorient → inspection check) → sort. If there is still no valid color, the cube goes to **Rework** (status `unresolved_to_rework`, never accepted, counted apart from FAR/FRR).
 - `frame_source.py` — image source. `SimCamera` (MuJoCo, 640×480, `inspection_camera`). `RealSenseCamera` not written yet.
 - `config.json` — all thresholds and search zones (simulation values).
+- `live_test.py` — live test with a real USB camera: draw the search zone with the mouse, see the result on the video, save raw frames (`s`). `python color_detection/live_test.py --camera 1` (`--list` to find the camera).
 - `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045).
 
 ## Usage
