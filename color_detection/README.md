@@ -98,7 +98,7 @@ Redo the setup whenever camera, mat or robot inspection pose move. Not covered b
 - `config.json` — all thresholds and search zones (simulation values). Never modified by the scripts.
 - `config_real.json` — written by `setup_zones.py`: only the real-cell differences (zones). `sessions/` — one record per setup.
 - `live_test.py` — live test with a real USB camera: draw the search zone with the mouse, see the result on the video, save raw frames (`s`). `python color_detection/live_test.py --camera 1` (`--list` to find the camera).
-- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (18 checks on the real camera frames of 10/11: white check, cube measurement, detection with drawn zones, overrides).
+- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (19 checks on the real camera frames of 10/11: white check, cube measurement, detection with drawn zones, overrides).
 
 ## Usage in this repository
 Integrated in `../sii_lab1/run_baseline.py` (vision decides; `--decision` = optional manual override):

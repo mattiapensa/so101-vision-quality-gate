@@ -1,12 +1,12 @@
 {
-  "_note": "OpenCV HSV scale: H 0-179, S 0-255, V 0-255. Colors tuned on João's screenshots (22/10). Zones and cleaning verified (23/10) on BOTH renderer frames 640x480 and screenshots ~1370x1045 with the same values.",
+  "_note": "OpenCV HSV scale: H 0-179, S 0-255, V 0-255. Colors tuned on João's screenshots (22/10). 16/11: green upper limit 85 -> 92 to include the real-camera green of 10/11 (toy cube H 84-90); gap 93-94 kept before blue (95). Green/blue confusion would not change the bin (both NOK -> Rework); red limits NOT changed (decision-critical: measure the final red material first). Zones and cleaning verified (23/10) on BOTH renderer frames 640x480 and screenshots ~1370x1045 with the same values.",
   "colors": {
     "red": [
       {"lower": [0, 100, 70], "upper": [8, 255, 255]},
       {"lower": [170, 100, 70], "upper": [179, 255, 255]}
     ],
     "green": [
-      {"lower": [40, 80, 50], "upper": [85, 255, 255]}
+      {"lower": [40, 80, 50], "upper": [92, 255, 255]}
     ],
     "blue": [
       {"lower": [95, 80, 50], "upper": [130, 255, 255]}

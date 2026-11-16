@@ -27,7 +27,7 @@ Stand camera (Innomaker 1080p) connected to the laptop, `color_detection/live_te
 
 - On the mat the white silhouette is found correctly; red → OK, blue → NOK, two colors → AMBIGUOUS, colored cubes **outside** the white object are ignored.
 - Without the mat → `CUBE_NOT_ISOLATED` (fail-safe), as expected.
-- **Green hue of the toy cube H ≈ 84–90, outside the config range 40–85** → green not recognized (→ Rework, safe but wrong reason). Red measured H 167–172, blue H 101–109. **HSV ranges must be re-tuned on the real cube filaments** (one frame per color when the printed cube exists); green can be widened to ~93 without touching blue.
+- Green hue of the toy cube H ≈ 84–90, outside the config range 40–85 → green not recognized (→ Rework, safe but wrong reason). Red measured H 167–172, blue H 101–109. **Fixed on 16/11, see below.**
 - Rough scale from the iPhone 12 (146.7 mm) next to the mat: **≈ 0.46 mm/px** → cube ≈ 54 px, colored face ≈ 43 px. To be confirmed with the checkerboard.
 - Camera **not yet in its final position**: these frames are for developing/testing detection, not for camera-to-robot calibration.
 
@@ -50,6 +50,16 @@ The floor zone of `config.json` was fixed (tuned on the simulated camera) → fr
 - Tested on the real frames of 10/11 (`tests/test_setup_zones.py`, 18/18). The interactive window itself is tested only with simulated key presses: **first real use on Monday in the lab**.
 - Not solved by the zones: cube position in mm (camera calibration), inspection pose changing at every cycle (RL), HSV re-tuning.
 
+## Color ranges (16/11)
+
+Real cubes: white printed cubes (same filament as the box of 10/11) with colored paper/cardstock squares glued on one face; exact papers not chosen yet, the green of 10/11 may be used for tests.
+
+- **Green widened 40–85 → 40–92** (in `config.json`, one set of colors for sim and real). Rationale: green↔blue confusion would not change the bin (both NOK → Rework); a gap 93–94 is kept before blue (95).
+- **Red NOT changed** (170–179 + 0–8): it is the decision-critical color (a false red = false accept). Lowering it approaches pink/purple, raising it approaches the robot's orange arm (some pixels at H 5–8). Measure the final red material first.
+- Check: sim robustness on the blue test floor before/after identical (1458 sweep + 500 random cases, 0 wrong, same outcomes); detector tests 30/30; real frames: green in the box now NOK (test added, fails with the old range). No other pixels of the scene fall in the new band 86–92 inside the floor zone.
+- The real frames of 10/11 are now **tuning data**: the honest evaluation (FAR/FRR) needs new frames of the final cubes, not used for tuning.
+- Advice for the papers: saturated, matte, uniform colors (cardstock rather than hand-colored paper); 20×20 mm centered, keep the 2.5 mm white border.
+
 ## New requirement (professor, 10/11)
 
 During RL the robot must **know where the cube is**, not only its color.
@@ -64,7 +74,7 @@ During RL the robot must **know where the cube is**, not only its color.
 
 1. Add the dark mat to the simulation (size/color as the real one) and re-run `batch_trials.py` and `robustness_vision.py`.
 2. Implement cube pose estimation (x, y, yaw) from the silhouette; measure the error in simulation against the true pose.
-3. Lab (next access with the camera): first real use of `setup_zones.py`; checkerboard photos for camera calibration (print an A4 checkerboard, 15–20 poses), printed cube with one frame per color (HSV re-tuning), final camera position + reference on the table, photo with the robot in inspection pose.
+3. Lab (next access with the camera): first real use of `setup_zones.py`; checkerboard photos for camera calibration (print an A4 checkerboard, 15–20 poses), final cubes with their papers: first frames to check the colors (red especially), then NEW frames only for FAR/FRR, final camera position + reference on the table, photo with the robot in inspection pose.
 
 ## Working on two computers
 

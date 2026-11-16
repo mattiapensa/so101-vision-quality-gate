@@ -57,6 +57,7 @@ def main():
     print("\nDetection with the drawn zone + measured parameters")
     cfg = merge_config(base, {"zones": {"floor": sz.new_zone(INSIDE_MAT, params)}})
     for name, exp, what in [("125741", "OK", "red in the box"), ("125759", "NOK", "blue in the box"),
+                            ("125806", "NOK", "green (toy cube H~86) in the box"),
                             ("125736", "INSUFFICIENT_EVIDENCE", "empty box"),
                             ("125845", "OK", "red inside, green+blue outside"),
                             ("125926", "OK", "red, other position"), ("125929", "OK", "red, other position"),
