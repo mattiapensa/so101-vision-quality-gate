@@ -28,3 +28,6 @@ desktop.ini
 
 # Python virtual environments (each person creates their own)
 .venv/
+
+# Previous session setup (kept locally by setup_zones.py)
+color_detection/config_real.json.bak

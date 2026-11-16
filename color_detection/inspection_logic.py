@@ -22,7 +22,10 @@ continue or False to stop the cycle (failure or interruption):
     }
 """
 
-from color_detector import detect
+try:  # imported as part of the color_detection package
+    from .color_detector import detect
+except ImportError:  # folder added to sys.path (run_baseline.py, tests)
+    from color_detector import detect
 
 BRANCH_FROM_STATUS = {"OK": "OK", "NOK": "REWORK"}
 

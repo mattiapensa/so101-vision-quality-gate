@@ -25,26 +25,10 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from color_detector import load_config, detect, isolate_cube  # noqa: E402
+from frame_source import RealCamera, list_cameras  # noqa: E402
 
 SAVE_DIR = os.path.join(HERE, "tests", "live")
 WIN = "live_test  (r = zone, click = HSV, s = save, q = quit)"
-
-
-def open_camera(index, width, height):
-    cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)  # DirectShow: the usual backend on Windows
-    if not cap.isOpened():
-        return None
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-    return cap
-
-
-def list_cameras():
-    for i in range(5):
-        cap = cv2.VideoCapture(i, cv2.CAP_DSHOW)
-        ok, frame = cap.read() if cap.isOpened() else (False, None)
-        print(f"camera {i}: " + (f"OK {frame.shape[1]}x{frame.shape[0]}" if ok else "not available"))
-        cap.release()
 
 
 def main():
@@ -59,9 +43,10 @@ def main():
         return
 
     cfg = load_config(os.path.join(HERE, "config.json"))
-    cap = open_camera(args.camera, args.width, args.height)
-    if cap is None:
-        print(f"Camera {args.camera} cannot be opened. Try --list.")
+    try:
+        cam = RealCamera(args.camera, args.width, args.height)
+    except RuntimeError as exc:
+        print(f"{exc}. Try --list.")
         return
 
     state = {"frame": None}
@@ -82,9 +67,10 @@ def main():
     zone = None  # roi as fractions [x0, y0, x1, y1]
     print("Press r to draw the search zone.")
     while True:
-        ok, bgr = cap.read()
-        if not ok:
-            print("No frame from the camera.")
+        try:
+            bgr = cam.get_bgr()
+        except RuntimeError as exc:
+            print(exc)
             break
         state["frame"] = bgr
         h, w = bgr.shape[:2]
@@ -124,7 +110,7 @@ def main():
             cv2.imwrite(path, bgr)
             print("saved", path)
 
-    cap.release()
+    cam.close()
     cv2.destroyAllWindows()
 
 

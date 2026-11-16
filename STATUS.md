@@ -1,6 +1,6 @@
 # Project status and decisions
 
-Last update: 10/11/2026 (afternoon: first test with the real camera). Read this first when resuming work.
+Last update: 16/11/2026 (color_detection as a plug-and-play package + session setup of the zones). Read this first when resuming work.
 
 ## Where we are
 
@@ -31,6 +31,25 @@ Stand camera (Innomaker 1080p) connected to the laptop, `color_detection/live_te
 - Rough scale from the iPhone 12 (146.7 mm) next to the mat: **≈ 0.46 mm/px** → cube ≈ 54 px, colored face ≈ 43 px. To be confirmed with the checkerboard.
 - Camera **not yet in its final position**: these frames are for developing/testing detection, not for camera-to-robot calibration.
 
+## color_detection as a package for the team (16/11)
+
+Teammates improved the baseline and work on RL with their own code. The vision is now a self-contained folder they copy as is:
+
+- `from color_detection import QualityGate` → `check_floor(img)`, `check_inspection(img)` return `OK` / `REWORK` / `UNKNOWN` (rules agreed with the group inside); `run_cycle(...)` runs the whole sequence with their robot motions. Details and examples: `color_detection/README.md`.
+- Works without MuJoCo; tested by copying the folder alone into an empty project (`tests/test_package.py`).
+- Our `sii_lab1/run_baseline.py` is unchanged and still works; it is **not** meant to replace the teammates' baseline.
+- `RealCamera` (USB camera, right OpenCV backend on Windows **and macOS**; `live_test.py` used a Windows-only backend before).
+
+## Session setup of the search zones (16/11)
+
+The floor zone of `config.json` was fixed (tuned on the simulated camera) → fragile if the real camera moves. Now, at every lab session: `python color_detection/setup_zones.py --camera 1` → draw floor zone on the empty mat (automatic check that it contains no white), measure the real cube, draw the inspection zone with the robot in inspection pose, save.
+
+- Writes `color_detection/config_real.json` with **only the differences** from `config.json` (zones + 2 parameters derived from the measured cube size). Decision (16/11): differences file on top of `config.json`, so thresholds stay in one place and simulation is untouched; colors can be added there later if the real filaments need different HSV ranges.
+- Session record in `color_detection/sessions/<date_time>/` (frame, frame with zones, full effective config). Kept in the repo.
+- Use in the real cell: `QualityGate(overrides_path="color_detection/config_real.json")`.
+- Tested on the real frames of 10/11 (`tests/test_setup_zones.py`, 18/18). The interactive window itself is tested only with simulated key presses: **first real use on Monday in the lab**.
+- Not solved by the zones: cube position in mm (camera calibration), inspection pose changing at every cycle (RL), HSV re-tuning.
+
 ## New requirement (professor, 10/11)
 
 During RL the robot must **know where the cube is**, not only its color.
@@ -45,7 +64,7 @@ During RL the robot must **know where the cube is**, not only its color.
 
 1. Add the dark mat to the simulation (size/color as the real one) and re-run `batch_trials.py` and `robustness_vision.py`.
 2. Implement cube pose estimation (x, y, yaw) from the silhouette; measure the error in simulation against the true pose.
-3. Lab (next access: Monday 16/11): checkerboard photos for camera calibration (print an A4 checkerboard, 15–20 poses), printed cube with one frame per color (HSV re-tuning), final camera position + reference on the table, photo with the robot in inspection pose.
+3. Lab (next access with the camera): first real use of `setup_zones.py`; checkerboard photos for camera calibration (print an A4 checkerboard, 15–20 poses), printed cube with one frame per color (HSV re-tuning), final camera position + reference on the table, photo with the robot in inspection pose.
 
 ## Working on two computers
 
