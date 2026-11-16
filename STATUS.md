@@ -1,6 +1,6 @@
 # Project status and decisions
 
-Last update: 16/11/2026 (color_detection as a plug-and-play package + session setup of the zones). Read this first when resuming work.
+Last update: 16/11/2026 evening (calibration tools + lab checklist for 17/11). Read this first when resuming work.
 
 ## Where we are
 
@@ -60,6 +60,14 @@ Real cubes: white printed cubes (same filament as the box of 10/11) with colored
 - The real frames of 10/11 are now **tuning data**: the honest evaluation (FAR/FRR) needs new frames of the final cubes, not used for tuning.
 - Advice for the papers: saturated, matte, uniform colors (cardstock rather than hand-colored paper); 20×20 mm centered, keep the 2.5 mm white border.
 
+## Calibration tools for the cube position (16/11)
+
+Baseline vs RL: in the **baseline** the motions are fixed, so the cube is always put on the same mark and the vision only gives the color. In **RL** the cube moves (±20 mm, small yaw) and the robot must know where it is → pixels must become millimetres in the robot frame.
+
+- `calibration/calibrate_lens.py` (lens, once per camera) and `calibration/calibrate_camera_pose.py` (camera position, every time the camera moves; robot link from two corners measured with a tape). Ready for the lab; tested on synthetic images (`tests/test_calibration.py`, 27/27); interactive windows tested only with simulated key presses.
+- Still to write (after asking the professor how the position is used in RL): cube x, y, yaw from the silhouette with these files.
+- Raw calibration views are kept in the repo (recompute offline possible).
+
 ## New requirement (professor, 10/11)
 
 During RL the robot must **know where the cube is**, not only its color.
@@ -74,7 +82,8 @@ During RL the robot must **know where the cube is**, not only its color.
 
 1. Add the dark mat to the simulation (size/color as the real one) and re-run `batch_trials.py` and `robustness_vision.py`.
 2. Implement cube pose estimation (x, y, yaw) from the silhouette; measure the error in simulation against the true pose.
-3. Lab (next access with the camera): first real use of `setup_zones.py`; checkerboard photos for camera calibration (print an A4 checkerboard, 15–20 poses), final cubes with their papers: first frames to check the colors (red especially), then NEW frames only for FAR/FRR, final camera position + reference on the table, photo with the robot in inspection pose.
+3. Lab 17/11: follow `LAB_CHECKLIST.md` (stand fixed → lens → cube mark with the robot → mat → camera position → zones → colors if the papers exist → push).
+4. Ask the teammates: one frame of their simulation (cube on the floor + in inspection) and how RL inspects (fixed or variable pose). Ask the professor: cube pose as explicit RL input or not.
 
 ## Working on two computers
 

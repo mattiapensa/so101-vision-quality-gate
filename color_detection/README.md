@@ -5,7 +5,14 @@ The ground-truth color set in the simulation (`--color`) is never used by the de
 
 ## Use it in your project (plug and play)
 
-1. Copy the whole `color_detection/` folder into your project (next to your own code). Do not edit the files inside: everything tunable is in `config.json`.
+1. Copy the whole `color_detection/` folder into your project. Do not edit the files inside: everything tunable is in `config.json`.
+   **Where:** Python finds it automatically only if it is in the **same folder as the script you run** (`python my_script.py`). If your script is in a subfolder (e.g. `project/sim/run.py` and the package in `project/color_detection/`), add these lines at the top of the script, before the import:
+   ```python
+   import sys
+   from pathlib import Path
+   sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # folder that CONTAINS color_detection/
+   ```
+   (`parents[1]` = one level up from the script; `parents[2]` = two levels up, and so on.) Without this you get `ModuleNotFoundError: No module named 'color_detection'`.
 2. Install: `pip install numpy opencv-python` (MuJoCo only if you use `SimCamera`).
 3. Check it works: `python color_detection/tests/test_package.py` (run in this repository: it copies the folder alone into an empty project and imports it from there).
 
@@ -14,7 +21,9 @@ from color_detection import QualityGate
 
 gate = QualityGate()                    # loads color_detection/config.json (simulation)
 # real cell: config.json + the session zones drawn with setup_zones.py
-gate = QualityGate(overrides_path="color_detection/config_real.json")
+import os, color_detection
+gate = QualityGate(overrides_path=os.path.join(os.path.dirname(color_detection.__file__), "config_real.json"))
+# (a plain "color_detection/config_real.json" works only if you run from the folder that contains color_detection/)
 
 r = gate.check_floor(rgb)               # cube on the table, before the grasp
 r = gate.check_inspection(rgb)          # cube shown to the camera after reorientation
@@ -88,9 +97,21 @@ Redo the setup whenever camera, mat or robot inspection pose move. Not covered b
 - **Search zones** (`config.json → zones`, fractions of the image) are tuned for our scene: camera `inspection_camera`, nominal cube position, our `REORIENT` pose. If your camera, cube position or reorientation pose differ, re-tune them (`tests/test_detector.py --debug` draws zone and cube mask).
 - Real camera: zones and HSV ranges must be tuned on real frames; a **dark matte mat** under the cube is required (see `../STATUS.md`).
 
+## Camera calibration (for the cube position in RL)
+
+Not needed by the baseline (cube always placed on the same mark). Needed to convert pixels into millimetres in the robot frame. Step-by-step lab procedure: `../LAB_CHECKLIST.md`.
+
+| Tool | What | When | Output |
+|---|---|---|---|
+| `calibration/calibrate_lens.py` | lens (focal length, centre, distortion) from 15–20 views of a printed checkerboard; live coverage/tilt guidance; `--from-folder` recomputes from saved views | once per camera | `calibration/camera_lens.json`, views in `calibration/lens_views/` |
+| `calibration/calibrate_camera_pose.py` | camera position from one view of the board flat on the table + tape measure of two board corners from the robot base (distance checked) | every time the camera moves | `calibration/camera_pose.json` (`T_robot_camera`), frame in `calibration/pose_views/` |
+
+`calibrate_camera_pose.pixel_to_plane(u, v, K, dist, T_robot_camera, z_mm)` converts a pixel to (x, y) mm on a horizontal plane (`z_mm = 0` table, `25` top face of the cube). Tested on synthetic images with a known lens and camera (`tests/test_calibration.py`): with the estimated lens the error is ~0.2 mm; the real error is dominated by the tape measurements (±2 mm → ~±2 mm).
+
 ## Files
 - `quality_gate.py` — `QualityGate`: the entry point described above; `merge_config()` applies `config_real.json` on top of `config.json`.
 - `setup_zones.py` — session setup of the real cell (draw zones, measure cube, write `config_real.json`).
+- `calibration/` — camera calibration tools (lens, camera position) and their results.
 - `__init__.py` — makes the folder an importable package.
 - `color_detector.py` — `detect(rgb, zone, config)`: isolates the cube (white body, inside a search zone), checks its size, then classifies the color in the inner part of the cube. Returns color + status (`OK` / `NOK` / `INSUFFICIENT_EVIDENCE` / `AMBIGUOUS` / `CUBE_NOT_ISOLATED`).
 - `inspection_logic.py` — decision sequence, independent of MuJoCo: floor check → (reorient → inspection check) → sort. If there is still no valid color, the cube goes to **Rework** (status `unresolved_to_rework`, never accepted, counted apart from FAR/FRR).
@@ -98,7 +119,7 @@ Redo the setup whenever camera, mat or robot inspection pose move. Not covered b
 - `config.json` — all thresholds and search zones (simulation values). Never modified by the scripts.
 - `config_real.json` — written by `setup_zones.py`: only the real-cell differences (zones). `sessions/` — one record per setup.
 - `live_test.py` — live test with a real USB camera: draw the search zone with the mouse, see the result on the video, save raw frames (`s`). `python color_detection/live_test.py --camera 1` (`--list` to find the camera).
-- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (19 checks on the real camera frames of 10/11: white check, cube measurement, detection with drawn zones, overrides).
+- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (19 checks on the real camera frames of 10/11: white check, cube measurement, detection with drawn zones, overrides); `python color_detection/tests/test_calibration.py` (27 checks on synthetic images with a known lens and camera pose: lens recovered, held-out views, camera position, pixel → mm, mistakes refused).
 
 ## Usage in this repository
 Integrated in `../sii_lab1/run_baseline.py` (vision decides; `--decision` = optional manual override):
