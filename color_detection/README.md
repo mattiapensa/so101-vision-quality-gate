@@ -1,11 +1,13 @@
 # Color detection — SII Lab 1, Scenario B
 
-Decides the cube color from the camera image only (red = OK, green/blue = NOK).
-The ground-truth color set in the simulation (`--color`) is never used by the decision.
+Decides from one camera image whether a cube passes the quality gate: red face = OK, green/blue face = NOK (→ Rework).
+The decision uses the image only, never the ground truth of a simulator.
+
+**What the scene must look like:** a **white** cube with one colored square on one face, surrounded by a **white border**; around the cube, inside the search zone, a **dark, matte, uncolored** background (the cube is found as "the white object"). Nothing else white or red/green/blue inside the zone.
 
 ## Use it in your project (plug and play)
 
-1. Copy the whole `color_detection/` folder into your project. Do not edit the files inside: everything tunable is in `config.json`.
+1. Copy the `color_detection/` folder into your project. Do not edit the `.py` files: everything tunable is in `config.json` (see *Parameters*). Needed: the `.py` files + `config.json`. Optional: `tests/` (~25 MB of test images), `calibration/`, `sessions/`.
    **Where:** Python finds it automatically only if it is in the **same folder as the script you run** (`python my_script.py`). If your script is in a subfolder (e.g. `project/sim/run.py` and the package in `project/color_detection/`), add these lines at the top of the script, before the import:
    ```python
    import sys
@@ -61,8 +63,11 @@ log = gate.run_cycle(camera.get_frame, {
     "sort": my_place,                    # my_place(branch), branch = "OK" | "REWORK"
 })
 ```
+`log["branch"]` = bin used; `log["decided_at"]` = `floor` / `inspection` / `fallback` (no valid color → Rework); `log["status"]` = `sorted`, `unresolved_to_rework` or `stopped_during_grasp` / `_reorient` / `_sort` (a motion returned False); `log["floor"]`, `log["inspection"]` = detector results of the two checks. Optional `on_frame=f`: `f(stage, frame)` is called with every image used (e.g. to save it).
 
-**RL:** the policy moves the robot, the gate judges the image. E.g. inspection reward when `gate.check_inspection(frame, final=False)["face_visible"]` is True; final sorting decision from `check_floor` / `check_inspection` (the report keeps the OK/NOK decision in the vision pipeline, not in the policy).
+**RL:** the policy moves the robot, the gate judges the image: final sorting decision from `check_floor` / `check_inspection`; optionally `gate.check_inspection(frame, final=False)["face_visible"]` as a signal that the colored face is shown to the camera.
+
+The vision never moves the robot: your code does. In the first example the order of the steps is in your code; with `run_cycle` the order is in this package, which calls the motion functions you pass to it. `QualityGate(..., verbose=False)` silences the one-line message printed when an overrides file is loaded.
 
 **Cameras** (both give RGB frames with `get_frame()`):
 ```python
@@ -93,13 +98,37 @@ The live result of both zones is shown on the video while you work.
 
 Redo the setup whenever camera, mat or robot inspection pose move. Not covered by the zones: cube position in millimetres (needs camera calibration), inspection poses that change at every cycle (zone would need joint angles), HSV re-tuning on the real filaments.
 
-**What you must check in your setup**
-- **Search zones** (`config.json → zones`, fractions of the image) are tuned for our scene: camera `inspection_camera`, nominal cube position, our `REORIENT` pose. If your camera, cube position or reorientation pose differ, re-tune them (`tests/test_detector.py --debug` draws zone and cube mask).
-- Real camera: zones and HSV ranges must be tuned on real frames; a **dark matte mat** under the cube is required (see `../STATUS.md`).
+## If you always get UNKNOWN / REWORK
+
+Almost always the **search zone does not contain the cube** (different camera position, cube position or inspection pose than the ones `config.json` was tuned for), or the zone contains other white things.
+
+1. Look at `r["status"]`: `INSUFFICIENT_EVIDENCE` with `cube_pixels` ≈ 0 → no white cube found in the zone; `CUBE_NOT_ISOLATED` → the white region is too big (the zone touches a light table or other white objects).
+2. See the zone on your images: save one frame per situation (cube on the floor, cube in inspection) and draw the zone, e.g. with `cv2.rectangle` using `config["zones"][name]["roi"]` × image size; or run `python color_detection/live_test.py` (real camera, draw a zone with the mouse and see the result live).
+3. Fix: change `roi` in `config.json` (fractions `[x0, y0, x1, y1]` of width/height) so that it contains the cube **with a margin** and only dark background around it; with a real camera, `setup_zones.py` draws the zones and writes them for you.
+4. Colors read wrong: `red` seen as `blue` → the image is BGR, pass `bgr=True`. A color not recognized → click on it in `live_test.py` to read its H S V and compare with `colors` in `config.json`.
+
+## Parameters (`config.json`)
+
+OpenCV HSV scale: **H 0–179**, S 0–255, V 0–255. Keys starting with `_` are notes, ignored.
+
+| Key | Meaning | When to change it |
+|---|---|---|
+| `colors` | HSV ranges per color (`lower`, `upper`); a color can have several ranges (red wraps around H = 0/179) | a real color falls outside its range (read it with `live_test.py`). Keep gaps between colors: a pixel in no range counts for no color |
+| `ok_colors` | colors that mean OK (default `["red"]`); all other colors → NOK | to change the accepted color |
+| `min_color_ratio` | a color counts if it covers at least this fraction of the cube (default 0.10); two colors above it → `AMBIGUOUS` | colored face very small or partly hidden (lower), noise counted as color (raise) |
+| `min_cube_pixels` | minimum size of the cube in pixels, below → `INSUFFICIENT_EVIDENCE` | very low resolution / very far camera |
+| `white.s_max`, `white.v_min` | what counts as the white cube: saturation ≤ `s_max` and brightness ≥ `v_min` | cube too dark in the image (lower `v_min`), background taken as white (lower `s_max` / raise `v_min`, or use a darker background) |
+| `min_compactness` | white regions narrower than this width/height ratio are ignored (thin lines, edges) | rarely |
+| `interior_erode_rel` | colors are counted only in the inner part of the cube (mask shrunk by this fraction of the cube size) | rarely |
+| `zones.<name>.roi` | search zone `[x0, y0, x1, y1]`, fractions of image width/height (any resolution) | **whenever camera, cube position or inspection pose change** |
+| `zones.<name>.open_kernel_rel` | cleaning step that removes thin structures, as a fraction of the zone height | when the zone size changes a lot relative to the cube (`setup_zones.py` computes it from the measured cube) |
+| `zones.<name>.max_cube_frac` | white region larger than this fraction of the zone → `CUBE_NOT_ISOLATED` (cube merged with the background) | same as above (≈ 2 × cube area / zone area) |
+
+New zone names can be added (`"zones": {"my_zone": {...}}`) and used with `gate.check(image, "my_zone")`. `config_real.json` (optional) contains only the values that differ from `config.json` and is applied on top of it (`QualityGate(overrides_path=...)`).
 
 ## Camera calibration (for the cube position in RL)
 
-Not needed by the baseline (cube always placed on the same mark). Needed to convert pixels into millimetres in the robot frame. Step-by-step lab procedure: `../LAB_CHECKLIST.md`.
+Optional. Only needed to convert pixels into millimetres in the robot frame (e.g. cube position on the table); not needed for the color decision.
 
 | Tool | What | When | Output |
 |---|---|---|---|
@@ -119,24 +148,18 @@ Not needed by the baseline (cube always placed on the same mark). Needed to conv
 - `config.json` — all thresholds and search zones (simulation values). Never modified by the scripts.
 - `config_real.json` — written by `setup_zones.py`: only the real-cell differences (zones). `sessions/` — one record per setup.
 - `live_test.py` — live test with a real USB camera: draw the search zone with the mouse, see the result on the video, save raw frames (`s`). `python color_detection/live_test.py --camera 1` (`--list` to find the camera).
-- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (19 checks on the real camera frames of 10/11: white check, cube measurement, detection with drawn zones, overrides); `python color_detection/tests/test_calibration.py` (27 checks on synthetic images with a known lens and camera pose: lens recovered, held-out views, camera position, pixel → mm, mistakes refused).
+- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (19 checks on real camera frames: white check, cube measurement, detection with drawn zones, overrides); `python color_detection/tests/test_calibration.py` (27 checks on synthetic images with a known lens and camera pose: lens recovered, held-out views, camera position, pixel → mm, mistakes refused).
 
-## Usage in this repository
-Integrated in `../sii_lab1/run_baseline.py` (vision decides; `--decision` = optional manual override):
-```
-python run_baseline.py --condition A --color red --save-frames frames
-python run_baseline.py --condition B --color green --save-frames frames
-```
-Requirements: `mujoco numpy opencv-python pillow`. Input images must be **RGB** (not BGR).
+## Requirements
+`numpy`, `opencv-python` (tested with Python 3.13/3.14, OpenCV 5.0). `mujoco` only for `SimCamera`. Input images RGB, or BGR with `bgr=True`.
 
 ## Known limits
 - **Search zones** of `config.json` are valid only for the simulated camera, nominal cube start position and fixed `REORIENT` pose. Real cell: drawn every session with `setup_zones.py`.
-- Cleaning step scales with zone size (`open_kernel_rel`); verified at two resolutions.
 - Relies on the **white border** around the colored face (sim: 20 mm color on 25 mm face). The real cube must keep a white border.
-- Unresolved inspection → cube sorted to Rework (agreed with the group).
+- Unresolved inspection → Rework: a cube is never accepted without a confirmed red face.
 - Two protections against the cube merging with white things around it: (1) **size check** — isolated region larger than `max_cube_frac` of the zone → `CUBE_NOT_ISOLATED`, no decision; (2) **interior only** — colors are counted after shrinking the cube mask (`interior_erode_rel` × cube size), so thin background slivers at the edge do not count.
-- Isolation relies on the cube being the only large white thing in the zone: the light lab table looks "white", so a **dark matte mat** is used (allowed by the professor) and the search zone must lie entirely on it.
+- Isolation relies on the cube being the only large white thing in the zone: a light table looks "white" to the camera, so a **dark matte mat** under the cube is needed and the search zone must lie entirely on it.
 
-## To do
-- Cube pose estimation (x, y, yaw) from the silhouette for RL (professor's requirement, see `../STATUS.md`).
-- Physical cell: real camera frame source + config tuned on real images (dark mat, HSV ranges on the real filaments).
+## Project context (SO-101 cell, this repository)
+- In this repository the package is used by `../sii_lab1/run_baseline.py` (MuJoCo baseline, uses `run_cycle`). Lab procedure: `../LAB_CHECKLIST.md`; status and decisions: `../STATUS.md`.
+- To do: cube position (x, y, yaw) from the silhouette with the calibration files; HSV check on the final cube materials.
