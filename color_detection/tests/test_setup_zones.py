@@ -102,6 +102,16 @@ def main():
               gate.config["zones"]["floor"]["roi"] == overrides["zones"]["floor"]["roi"], "", results)
         check("inspection zone still from config.json",
               gate.config["zones"]["inspection"] == base["zones"]["inspection"], "", results)
+        check("missing inspection zone reported", gate.missing_zones == ["inspection"],
+              f"missing={gate.missing_zones}", results)
+        both = {"zones": {"floor": sz.new_zone(INSIDE_MAT, params), "inspection": sz.new_zone(INSIDE_MAT, params)}}
+        path2 = os.path.join(tmp, "config_real_both.json")
+        with open(path2, "w", encoding="utf-8") as f:
+            json.dump(both, f)
+        check("both zones drawn -> nothing reported",
+              QualityGate(overrides_path=path2, verbose=False).missing_zones == [], "", results)
+        check("simulation (no overrides) -> nothing reported", QualityGate(verbose=False).missing_zones == [],
+              "", results)
         check("colors still from config.json", gate.config["colors"] == base["colors"], "", results)
         check("metadata (_meta, _cube_measured) not applied",
               "_meta" not in gate.config and "_cube_measured" not in gate.config["zones"]["floor"], "", results)

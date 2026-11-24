@@ -23,7 +23,7 @@ python color_detection/tests/test_setup_zones.py
 python color_detection/tests/test_calibration.py
 python color_detection/live_test.py --list
 ```
-- **Check:** `git pull` downloads the new files; the four tests end with `30/30`, `13/13`, `25/25`, `27/27`; the camera list shows the USB camera (usually index 1).
+- **Check:** `git pull` downloads the new files; the four tests end with `30/30`, `13/13`, `28/28`, `27/27`; the camera list shows the USB camera (usually index 1).
 - **Measure one printed square with the ruler** (e.g. 24.8 mm). Use that value as `--square-mm` everywhere below. Write it here: ______ mm
 - **Plan B:** a test fails → stop and send the output. Camera missing → reconnect USB, run `--list` again.
 

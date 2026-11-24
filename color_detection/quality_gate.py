@@ -106,7 +106,9 @@ class QualityGate:
     overrides_path : optional JSON file with ONLY the values that differ in
                      the real cell (written by setup_zones.py, normally
                      color_detection/config_real.json). Applied on top of the
-                     config; the keys it changes are printed once.
+                     config; the keys it changes are printed once. A zone of
+                     config.json missing from it is reported (gate.missing_zones
+                     + a printed WARNING): it would keep its simulation position.
     """
 
     def __init__(self, config_path=None, config=None, overrides_path=None, verbose=True):
@@ -124,6 +126,17 @@ class QualityGate:
                 print(f"[QualityGate] from {os.path.basename(overrides_path)}: "
                       + ", ".join(overridden_keys(self.overrides)))
         self.config = merge_config(base, self.overrides)
+        # Real cell: a zone not drawn in the lab silently keeps its SIMULATION position
+        # (wrong place in the real image -> always UNKNOWN/REWORK). Always warn, even with
+        # verbose=False.
+        self.missing_zones = []
+        if overrides_path is not None:
+            drawn = self.overrides.get("zones", {})
+            self.missing_zones = [z for z in base.get("zones", {}) if z not in drawn]
+            for z in self.missing_zones:
+                print(f"[QualityGate] WARNING: zone '{z}' is not in {os.path.basename(overrides_path)}: "
+                      f"using its simulation position, wrong for the real camera -> run "
+                      f"setup_zones.py and draw it ({'f' if z == 'floor' else 'i' if z == 'inspection' else z})")
 
     # ----------------------------------------------------------------- checks
     def check(self, image, zone, final=False, bgr=False):

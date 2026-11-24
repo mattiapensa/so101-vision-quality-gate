@@ -84,7 +84,7 @@ Find these five points in your code; each has one rule.
 
 | In your code, find… | Rule |
 |---|---|
-| **who opens the camera** | Your script opens it and passes frames to the gate. Do not create `RealCamera` in the same program: a USB camera can be opened by one program at a time (close your script while running `setup_zones.py` / `live_test.py`). |
+| **who opens the camera** | Your script opens it and passes frames to the gate. Do not create `RealCamera` in the same program: a USB camera can be opened by one program at a time (close your script while running `setup_zones.py` / `live_test.py`). **On Windows** open it as `setup_zones.py` does, `cv2.VideoCapture(index, cv2.CAP_DSHOW)`: with the default backend the same index can be another camera, or give different exposure and colors than the frames used for the setup (macOS/Linux: default backend is fine). |
 | **the format of your frames** | OpenCV (`cv2.VideoCapture`, `cv2.imread`) gives **BGR** → `check_floor(frame, bgr=True)`, `check_inspection(frame, bgr=True)`. `run_cycle` has no `bgr` option: its `get_frame` must return **RGB** (`cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)`). Wrong format swaps red and blue: a blue cube would be accepted. |
 | **when the cube lies still on the card, arm away from it** | Call `check_floor` there, before the pick-up starts. |
 | **when the cube is held in the inspection pose** | Call `check_inspection` there. It must be the same pose used when drawing the inspection zone with `setup_zones.py`. With `run_cycle`, your `reorient` function must end in that pose (the frame is taken right after it). |
@@ -126,6 +126,8 @@ python color_detection/setup_zones.py --camera 1
 | `q` | — | quit (twice if unsaved) |
 
 The live result of both zones is shown on the video while you work.
+
+Draw **both** zones: a zone missing from `config_real.json` keeps its simulation position (wrong for the real camera, always UNKNOWN/REWORK); `QualityGate` prints a WARNING for it when it loads the file.
 
 `config_real.json` contains **only the values that differ from `config.json`** (zones + `open_kernel_rel` + `max_cube_frac`); colors and thresholds stay in `config.json` (one place only). The two parameters are derived from the measured cube so the detector behaves as in simulation whatever the size of the drawn zone: `max_cube_frac` = 2 × cube area / zone area, `open_kernel_rel` = 6 % of the cube side. Until the cube is measured, fallback values are used (shown in red).
 
@@ -181,7 +183,7 @@ New zone names can be added (`"zones": {"my_zone": {...}}`) and used with `gate.
 - `config.json` — all thresholds and search zones (simulation values). Never modified by the scripts.
 - `config_real.json` — written by `setup_zones.py`: only the real-cell differences (zones). `sessions/` — one record per setup.
 - `live_test.py` — live test with a real USB camera: draw the search zone with the mouse, see the result on the video, save raw frames (`s`). `python color_detection/live_test.py --camera 1` (`--list` to find the camera).
-- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (25 checks on real camera frames and synthetic cards: white check, background card colors, cube measurement, detection with drawn zones, overrides); `python color_detection/tests/test_calibration.py` (27 checks on synthetic images with a known lens and camera pose: lens recovered, held-out views, camera position, pixel → mm, mistakes refused).
+- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (28 checks on real camera frames and synthetic cards: white check, background card colors, missing zones, cube measurement, detection with drawn zones, overrides); `python color_detection/tests/test_calibration.py` (27 checks on synthetic images with a known lens and camera pose: lens recovered, held-out views, camera position, pixel → mm, mistakes refused).
 
 ## Requirements
 `numpy`, `opencv-python` (tested with Python 3.13/3.14, OpenCV 5.0). `mujoco` only for `SimCamera`. Input images RGB, or BGR with `bgr=True`.
