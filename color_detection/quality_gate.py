@@ -1,3 +1,5 @@
+# Part of the color_detection package. Do not edit: thresholds and zones are tuned in
+# config.json (real cell: config_real.json, written by setup_zones.py). See README.md.
 """QualityGate: the single entry point of the color_detection package.
 
 Use this from any project (baseline, RL, real camera) without knowing the
@@ -6,8 +8,9 @@ internals of the detector:
     from color_detection import QualityGate
 
     gate = QualityGate()                       # loads color_detection/config.json (simulation)
-    gate = QualityGate(overrides_path="color_detection/config_real.json")   # real cell:
+    gate = QualityGate(overrides_path=path_to_config_real_json)   # real cell:
                                                # config.json + session differences (setup_zones.py)
+                                               # (README: path built from color_detection.__file__)
     r = gate.check_floor(rgb)                  # cube on the table
     r = gate.check_inspection(rgb)             # cube shown to the camera after reorientation
 
@@ -16,6 +19,12 @@ internals of the detector:
     r["color"]         "red" | "green" | "blue" | None
     r["status"]        detector status (OK, NOK, INSUFFICIENT_EVIDENCE,
                        AMBIGUOUS, CUBE_NOT_ISOLATED)
+
+Integration rules (README "Integration checklist"): your program opens the
+camera and passes frames here; OpenCV frames are BGR -> bgr=True; call
+check_floor when the cube lies still and the arm is away, check_inspection in
+the same inspection pose used in setup_zones.py; same capture resolution as
+in setup_zones.py; use a fresh frame after the robot stops.
 
 Decision rules (agreed with the group):
     red                          -> "OK"
@@ -76,6 +85,18 @@ def overridden_keys(overrides, prefix=""):
     return keys
 
 
+def _check_image(image):
+    """Refuse inputs that are not a camera frame, with the reason and the fix."""
+    if image is None:
+        raise ValueError("image is None: the camera read failed (check the camera index and "
+                         "that no other program has the camera open)")
+    shape = getattr(image, "shape", None)
+    if shape is None or len(shape) != 3 or shape[2] != 3 or str(image.dtype) != "uint8":
+        raise ValueError(f"expected an H x W x 3 uint8 image (RGB, or BGR with bgr=True), got "
+                         f"{type(image).__name__} with shape {shape} and dtype "
+                         f"{getattr(image, 'dtype', None)}")
+
+
 class QualityGate:
     """Color quality gate: image in, decision out.
 
@@ -92,6 +113,11 @@ class QualityGate:
         base = config if config is not None else load_config(config_path or DEFAULT_CONFIG)
         self.overrides = {}
         if overrides_path is not None:
+            if not os.path.isfile(overrides_path):
+                raise FileNotFoundError(
+                    f"overrides file not found: {overrides_path}. It is created in the lab by "
+                    "'python color_detection/setup_zones.py --camera N' (draw the zones, then 'w'); "
+                    "do not write it by hand. For simulation use QualityGate() without overrides_path.")
             with open(overrides_path, "r", encoding="utf-8") as f:
                 self.overrides = json.load(f)
             if verbose:
@@ -109,6 +135,10 @@ class QualityGate:
         final : True if no further inspection is possible: an undecided
                 result then becomes "REWORK" (fallback) instead of "UNKNOWN".
         """
+        _check_image(image)
+        if zone not in self.config["zones"]:
+            raise ValueError(f"unknown zone '{zone}': valid zones are {list(self.config['zones'])} "
+                             "(zones are defined in config.json under 'zones')")
         rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB) if bgr else image
         res = detect(rgb, zone, self.config)
         decision = DECISION_FROM_STATUS.get(res["status"])
@@ -148,5 +178,13 @@ class QualityGate:
                      "reorient":       f() -> bool,
                      "sort":           f(branch) -> bool}   # branch "OK" | "REWORK"
         Returns a log dict (see inspection_logic.run_cycle).
+        get_frame must return RGB: there is no bgr option here. With OpenCV
+        frames convert them first (cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)),
+        otherwise red and blue are swapped and a blue cube is accepted.
         """
+        missing = [k for k in ("grasp_and_lift", "reorient", "sort") if k not in actions]
+        if missing:
+            raise KeyError(f"run_cycle: actions is missing {missing}; required keys: "
+                           "'grasp_and_lift' f() -> bool, 'reorient' f() -> bool "
+                           "(must end in the inspection pose), 'sort' f(branch) -> bool")
         return _run_cycle(get_frame, actions, self.config, on_frame=on_frame)

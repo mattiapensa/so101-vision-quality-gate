@@ -1,3 +1,5 @@
+# Part of the color_detection package. Do not edit: thresholds and zones are tuned in
+# config.json (real cell: config_real.json, written by setup_zones.py). See README.md.
 import json
 
 import cv2

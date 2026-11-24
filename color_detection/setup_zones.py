@@ -1,6 +1,6 @@
 """Session setup of the real cell: draw the search zones on the live camera image.
 
-Run it at the start of every lab session, AFTER placing robot, bins, dark mat
+Run it at the start of every lab session, AFTER placing robot, bins, background card
 and camera. It writes color_detection/config_real.json: ONLY the values that
 differ from config.json (the two zones and the two parameters that depend on
 the cube size in the image). Everything else (colors, thresholds) stays in
@@ -13,11 +13,11 @@ Usage (from the repository folder, environment active):
     python color_detection/setup_zones.py --list        # which cameras open
 
 Keys (click on the video window first):
-    f      EMPTY mat: freeze the image and draw the FLOOR zone (then ENTER).
-           The zone must lie entirely on the dark mat and contain every
+    f      EMPTY card: freeze the image and draw the FLOOR zone (then ENTER).
+           The zone must lie entirely on the background card and contain every
            position the cube can have. A check warns if it contains white
            (light table, other objects).
-    c      cube (the real one) on the mat, inside the floor zone: measure its
+    c      cube (the real one) on the card, inside the floor zone: measure its
            size in the image -> sets the floor-zone parameters.
     i      robot in INSPECTION pose holding the cube: freeze, draw the
            INSPECTION zone around the cube (ENTER); the cube is measured on
@@ -56,7 +56,7 @@ WIN = "setup_zones  (f floor, c measure cube, i inspection, w save, q quit)"
 MAX_CUBE_FACTOR = 2.0       # size check: region > 2 x measured cube -> CUBE_NOT_ISOLATED
 KERNEL_PER_CUBE_SIDE = 0.06 # cleaning step = 6 % of the cube side (sim: ~0.06 in both zones)
 FALLBACK_MAX_CUBE_FRAC = 0.5  # used until the cube is measured
-WHITE_WARN_FRAC = 0.02      # empty mat: more than 2 % "white" in the floor zone -> warning
+WHITE_WARN_FRAC = 0.02      # empty card: more than 2 % "white" in the floor zone -> warning
 
 
 # ------------------------------------------------------------------ pure logic
@@ -70,7 +70,7 @@ def zone_pixels(roi, shape):
 def white_fraction(rgb, roi, config):
     """Fraction of the zone that the detector would consider "white".
 
-    On an EMPTY dark mat it must be ~0: if not, the zone touches the light
+    On an EMPTY background card it must be ~0: if not, the zone touches the light
     table or contains other white objects, and the cube will not be isolated.
     """
     X0, Y0, X1, Y1 = zone_pixels(roi, rgb.shape)
@@ -220,7 +220,7 @@ def main():
             if roi:
                 overrides["zones"]["floor"] = new_zone(roi)
                 wf = white_fraction(rgb, roi, base)
-                warnings["floor"] = (f"zone {wf:.0%} white: touches the table or white objects -> redraw inside the mat"
+                warnings["floor"] = (f"zone {wf:.0%} white: touches the table or white objects -> redraw inside the card"
                                      if wf > WHITE_WARN_FRAC else "")
                 print(f"floor zone {overrides['zones']['floor']['roi']}  white fraction {wf:.1%}")
                 unsaved = True
@@ -265,7 +265,7 @@ def save(out_path, overrides, base, bgr, vis, args):
     overrides["_meta"] = {"written_by": "setup_zones.py", "date": stamp, "camera_index": args.camera,
                           "resolution": [w, h],
                           "note": "Only values that differ from config.json. Redo at every session "
-                                  "or whenever the camera, mat or robot inspection pose moves."}
+                                  "or whenever the camera, background card or robot inspection pose moves."}
     if os.path.exists(out_path):
         shutil.copy2(out_path, out_path + ".bak")
     with open(out_path, "w", encoding="utf-8") as f:
