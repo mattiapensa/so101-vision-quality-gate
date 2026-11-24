@@ -78,6 +78,14 @@ camera = RealCamera(1)            # USB stand camera, 1920x1080 (Windows/macOS/L
 ```
 Use `RealCamera` only if your program does not already open the camera itself (see *Integration checklist*).
 
+## Updating the folder
+
+- **Replace:** the `.py` files, `README.md`, `tests/`, `calibration/`.
+- **Do not overwrite:** `config_real.json` and `sessions/` (zones and records of *your* lab sessions).
+- **`config.json`:** replace it if you did not change it. If you changed a threshold, report it to whoever maintains the folder, so the change goes into the shared version, not only into your copy.
+- `setup_zones.py` is run by one person, on the computer connected to the robot camera: its `config_real.json` is the valid one.
+- If something in the gate does not work, do not edit the code in your copy: report it, and the fix comes in the shared version.
+
 ## Integration checklist
 
 Find these five points in your code; each has one rule.
