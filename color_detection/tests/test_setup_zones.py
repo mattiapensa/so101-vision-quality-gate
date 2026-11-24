@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 import cv2
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -45,6 +46,31 @@ def main():
     check("zone inside the mat -> no warning", wf <= sz.WHITE_WARN_FRAC, f"white={wf:.2%}", results)
     wf = sz.white_fraction(rgb("125704"), OVER_TABLE, base)
     check("zone over the table -> warning", wf > sz.WHITE_WARN_FRAC, f"white={wf:.2%}", results)
+
+    print("\nBackground card colors on the EMPTY zone (tasto f)")
+    def card(h, s_=180, v=170):   # uniform synthetic card of hue h (OpenCV scale)
+        hsv = np.full((300, 400, 3), (h, s_, v), dtype=np.uint8)
+        return cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
+    whole = [0.0, 0.0, 1.0, 1.0]
+    bg = sz.background_check(card(150), whole, base)
+    check("purple-pink card H150 -> no warning", not bg["messages"] and not bg["critical"],
+          f"median={bg['median_hsv']} {bg['fractions']}", results)
+    bg = sz.background_check(card(174), whole, base)
+    check("red-ish card H174 -> red warning, w twice", bg["critical"] and bg["fractions"]["red"] > 0.9,
+          f"red={bg['fractions']['red']:.2f} {bg['messages']}", results)
+    bg = sz.background_check(card(165), whole, base)
+    check("card H165 -> 'near red' warning only", not bg["critical"] and len(bg["messages"]) == 1
+          and "from the red range" in bg["messages"][0], f"{bg['messages']}", results)
+    bg = sz.background_check(card(165, s_=60), whole, base)
+    check("card H165 low saturation -> no warning", not bg["messages"], f"{bg['messages']}", results)
+    bg = sz.background_check(card(60), whole, base)
+    check("green card -> warning, not critical", not bg["critical"] and len(bg["messages"]) == 1,
+          f"{bg['messages']}", results)
+    bg = sz.background_check(rgb("125704"), INSIDE_MAT, base)
+    # The black mat of 10/11 is dark blue for the camera (median H~118 S~71 V~53): part of it
+    # falls in the blue range -> blue warning, never critical (blue cannot give a false OK).
+    check("real black mat of 10/11 -> not critical (blue note)", not bg["critical"]
+          and bg["fractions"]["red"] == 0.0, f"median={bg['median_hsv']} {bg['fractions']}", results)
 
     print("\nCube measurement (tasto c)")
     params, area, msg = sz.cube_params(rgb("125741"), INSIDE_MAT, base)

@@ -3,7 +3,7 @@
 Decides from one camera image whether a cube passes the quality gate: red face = OK, green/blue face = NOK (→ Rework).
 The decision uses the image only, never the ground truth of a simulator.
 
-**What the scene must look like:** a **white** cube with one colored square on one face, surrounded by a **white border**; around the cube, inside the search zone, a **matte background that is clearly not white and not red/green/blue** (the cube is found as "the white object"). The cell uses a **pink/fuchsia card**: its hue must stay outside the red range (H 0–8 and 170–179, check once with `live_test.py`); a purple-ish pink is safer than a red-ish one. Nothing else white or red/green/blue inside the zone.
+**What the scene must look like:** a **white** cube with one colored square on one face, surrounded by a **white border**; around the cube, inside the search zone, a **matte background that is clearly not white and not red/green/blue** (the cube is found as "the white object"). The cell uses a **pink/fuchsia card**: its hue must stay outside the red range (H 0–8 and 170–179; `setup_zones.py` measures the card and warns, see *Real cell: session setup*); a purple-ish pink is safer than a red-ish one. Nothing else white or red/green/blue inside the zone.
 
 ## Use it in your project (plug and play)
 
@@ -119,10 +119,10 @@ python color_detection/setup_zones.py --camera 1
 
 | Key | Scene | What happens |
 |---|---|---|
-| `f` | **empty** background card | draw the floor zone (ENTER). It must lie entirely on the card and contain every position the cube can have. Warning if > 2 % of it looks white (table, objects) |
+| `f` | **empty** background card | draw the floor zone (ENTER). It must lie entirely on the card and contain every position the cube can have. Warnings: > 2 % of it looks white (table, objects); > 0.5 % red / green / blue; card hue within 10 of the red range. The card color (median H S V) is printed. **Red on the card** (risk of false OK): `w` must be pressed twice to save |
 | `c` | real cube on the card, in the zone | measures the cube in the image and sets the floor-zone parameters |
 | `i` | robot in inspection pose holding the cube | draw the inspection zone around the cube; the cube is measured on the same image |
-| `w` | — | writes `config_real.json` (previous one kept as `.bak`) and a session record in `sessions/<date_time>/` (clean frame, frame with zones, effective full config) |
+| `w` | — | writes `config_real.json` (previous one kept as `.bak`) and a session record in `sessions/<date_time>/` (clean frame, frame with zones, effective full config, card color) |
 | `q` | — | quit (twice if unsaved) |
 
 The live result of both zones is shown on the video while you work.
@@ -181,7 +181,7 @@ New zone names can be added (`"zones": {"my_zone": {...}}`) and used with `gate.
 - `config.json` — all thresholds and search zones (simulation values). Never modified by the scripts.
 - `config_real.json` — written by `setup_zones.py`: only the real-cell differences (zones). `sessions/` — one record per setup.
 - `live_test.py` — live test with a real USB camera: draw the search zone with the mouse, see the result on the video, save raw frames (`s`). `python color_detection/live_test.py --camera 1` (`--list` to find the camera).
-- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (19 checks on real camera frames: white check, cube measurement, detection with drawn zones, overrides); `python color_detection/tests/test_calibration.py` (27 checks on synthetic images with a known lens and camera pose: lens recovered, held-out views, camera position, pixel → mm, mistakes refused).
+- `tests/` — `python color_detection/tests/test_detector.py [--debug]` (30 checks: synthetic + sim frames 640×480 + screenshots ~1370×1045); `python color_detection/tests/test_package.py` (13 checks: the folder copied alone into an empty project, imported as a package, no MuJoCo needed); `python color_detection/tests/test_setup_zones.py` (25 checks on real camera frames and synthetic cards: white check, background card colors, cube measurement, detection with drawn zones, overrides); `python color_detection/tests/test_calibration.py` (27 checks on synthetic images with a known lens and camera pose: lens recovered, held-out views, camera position, pixel → mm, mistakes refused).
 
 ## Requirements
 `numpy`, `opencv-python` (tested with Python 3.13/3.14, OpenCV 5.0). `mujoco` only for `SimCamera`. Input images RGB, or BGR with `bgr=True`.

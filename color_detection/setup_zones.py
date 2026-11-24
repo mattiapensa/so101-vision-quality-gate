@@ -16,7 +16,8 @@ Keys (click on the video window first):
     f      EMPTY card: freeze the image and draw the FLOOR zone (then ENTER).
            The zone must lie entirely on the background card and contain every
            position the cube can have. A check warns if it contains white
-           (light table, other objects).
+           (light table, other objects) or face colors (red: w must then be
+           pressed twice to save); the card color (median H S V) is printed.
     c      cube (the real one) on the card, inside the floor zone: measure its
            size in the image -> sets the floor-zone parameters.
     i      robot in INSPECTION pose holding the cube: freeze, draw the
@@ -57,6 +58,8 @@ MAX_CUBE_FACTOR = 2.0       # size check: region > 2 x measured cube -> CUBE_NOT
 KERNEL_PER_CUBE_SIDE = 0.06 # cleaning step = 6 % of the cube side (sim: ~0.06 in both zones)
 FALLBACK_MAX_CUBE_FRAC = 0.5  # used until the cube is measured
 WHITE_WARN_FRAC = 0.02      # empty card: more than 2 % "white" in the floor zone -> warning
+COLOR_WARN_FRAC = 0.005     # empty card: more than 0.5 % of a face color in the floor zone -> warning
+NEAR_HUE = 10               # empty card: median hue within 10 of an OK-color range -> "near" warning
 
 
 # ------------------------------------------------------------------ pure logic
@@ -77,6 +80,58 @@ def white_fraction(rgb, roi, config):
     hsv = cv2.cvtColor(rgb[Y0:Y1, X0:X1], cv2.COLOR_RGB2HSV)
     white = (hsv[..., 1] <= config["white"]["s_max"]) & (hsv[..., 2] >= config["white"]["v_min"])
     return float(white.mean()) if white.size else 0.0
+
+
+def _hue_distance(h, lo, hi):
+    """Circular distance (OpenCV hue, 0-179) from hue h to the range [lo, hi]; 0 inside."""
+    if lo <= h <= hi:
+        return 0
+    return min(min(abs(h - b), 180 - abs(h - b)) for b in (lo, hi))
+
+
+def background_check(rgb, roi, config):
+    """Colors of the EMPTY background card inside the zone (tasto f).
+
+    Returns a dict:
+        median_hsv : [H, S, V] median of the zone (the color of the card)
+        fractions  : {color: fraction of the zone inside that color's HSV ranges}
+        critical   : True if an OK color (red) covers > COLOR_WARN_FRAC of the
+                     background: background pixels at the cube edge could be
+                     counted as red -> risk of a false OK
+        messages   : warnings to show (empty list = background fine)
+    Uses the color ranges of config.json: no new color thresholds.
+    """
+    X0, Y0, X1, Y1 = zone_pixels(roi, rgb.shape)
+    hsv = cv2.cvtColor(rgb[Y0:Y1, X0:X1], cv2.COLOR_RGB2HSV)
+    fractions = {}
+    for name, ranges in config["colors"].items():
+        mask = np.zeros(hsv.shape[:2], dtype=bool)
+        for r in ranges:
+            mask |= cv2.inRange(hsv, np.array(r["lower"]), np.array(r["upper"])) > 0
+        fractions[name] = float(mask.mean()) if mask.size else 0.0
+    median = [int(np.median(hsv[..., i])) for i in range(3)] if hsv.size else [0, 0, 0]
+    ok_colors = config.get("ok_colors", [])
+    critical, messages = False, []
+    for name, frac in fractions.items():
+        if frac > COLOR_WARN_FRAC:
+            if name in ok_colors:
+                critical = True
+                messages.append(f"background {frac:.1%} {name}: risk of false OK -> use another card "
+                                f"(press w twice to save anyway)")
+            else:
+                messages.append(f"background {frac:.1%} {name}: wrong REWORK/AMBIGUOUS possible")
+    h, sat = median[0], median[1]
+    for name in ok_colors:
+        if fractions.get(name, 0.0) > COLOR_WARN_FRAC:
+            continue
+        for r in config["colors"][name]:
+            d = _hue_distance(h, r["lower"][0], r["upper"][0])
+            if 0 < d <= NEAR_HUE and sat >= r["lower"][1]:
+                messages.append(f"background H={h} is {d} from the {name} range: "
+                                f"other light may make it {name} -> a card farther from {name} is safer")
+                break
+    return {"median_hsv": median, "fractions": {k: round(v, 4) for k, v in fractions.items()},
+            "critical": critical, "messages": messages}
 
 
 def cube_params(rgb, roi, config):
@@ -152,8 +207,10 @@ def main():
         overrides.setdefault("zones", {})
         print(f"Loaded existing {os.path.basename(args.out)}: zones {list(overrides['zones'])}")
     warnings = {}
+    background = None   # colors of the empty card, measured when the floor zone is drawn (f)
     unsaved = False
     quit_armed = False
+    save_armed = False
 
     try:
         cam = RealCamera(args.camera, args.width, args.height)
@@ -206,14 +263,21 @@ def main():
             if warnings.get(zone):
                 put(vis, f"  {warnings[zone]}", row, (0, 0, 255))
                 row += 1
+            if zone == "floor" and background is not None:
+                for m in background["messages"]:
+                    put(vis, f"  {m}", row, (0, 0, 255))
+                    row += 1
         record = vis.copy()   # what is saved in the session record (without the "unsaved" line)
         if unsaved:
             put(vis, "unsaved changes (w = save)", row, (0, 165, 255))
 
         cv2.imshow(WIN, vis)
         key = cv2.waitKey(1) & 0xFF
-        if key != ord("q"):
+        # 255 = no key in this frame: a double press (q q, w w) is reset only by ANOTHER key
+        if key != 255 and key != ord("q"):
             quit_armed = False
+        if key != 255 and key != ord("w"):
+            save_armed = False
 
         if key == ord("f"):
             roi = select_zone(bgr)
@@ -223,6 +287,11 @@ def main():
                 warnings["floor"] = (f"zone {wf:.0%} white: touches the table or white objects -> redraw inside the card"
                                      if wf > WHITE_WARN_FRAC else "")
                 print(f"floor zone {overrides['zones']['floor']['roi']}  white fraction {wf:.1%}")
+                background = background_check(rgb, roi, base)
+                h, s_, v = background["median_hsv"]
+                print(f"background card: H={h} S={s_} V={v}  color fractions {background['fractions']}")
+                for m in background["messages"]:
+                    print(f"WARNING: {m}")
                 unsaved = True
         elif key == ord("c"):
             z = overrides["zones"].get("floor")
@@ -246,8 +315,14 @@ def main():
                 print(f"inspection zone {overrides['zones']['inspection']['roi']}  {msg}  {params}")
                 unsaved = True
         elif key == ord("w"):
-            save(args.out, overrides, base, bgr, record, args)
-            unsaved = False
+            if background is not None and background["critical"] and not save_armed:
+                print("WARNING: the background contains red (risk of false OK). "
+                      "Press w again to save anyway, or redraw the zone / change the card.")
+                save_armed = True
+            else:
+                save(args.out, overrides, base, bgr, record, args, background)
+                unsaved = False
+                save_armed = False
         elif key == ord("q"):
             if unsaved and not quit_armed:
                 print("unsaved changes: press q again to quit without saving, w to save")
@@ -259,13 +334,15 @@ def main():
     cv2.destroyAllWindows()
 
 
-def save(out_path, overrides, base, bgr, vis, args):
+def save(out_path, overrides, base, bgr, vis, args, background=None):
     stamp = time.strftime("%Y%m%d_%H%M%S")
     h, w = bgr.shape[:2]
     overrides["_meta"] = {"written_by": "setup_zones.py", "date": stamp, "camera_index": args.camera,
                           "resolution": [w, h],
                           "note": "Only values that differ from config.json. Redo at every session "
                                   "or whenever the camera, background card or robot inspection pose moves."}
+    if background is not None:   # color of the card, measured on the empty floor zone (f)
+        overrides["_meta"]["background"] = {k: background[k] for k in ("median_hsv", "fractions", "messages")}
     if os.path.exists(out_path):
         shutil.copy2(out_path, out_path + ".bak")
     with open(out_path, "w", encoding="utf-8") as f:
